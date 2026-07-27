@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { DataLayerContext } from '@/lib/data/data-layer-context';
 import type { DataModuleContext } from '@/lib/data/data-layer-context';
@@ -12,19 +12,13 @@ import { cleanupTestDatabase, createTestDataContext } from '@/test/test-data-lay
 
 import { RenewDialog } from './renew-dialog';
 
-vi.mock('@/components/ui/date-picker', () => ({
-  DatePicker: ({
-    id,
-    onChange,
-    value,
-  }: {
-    id?: string;
-    onChange: (value: string) => void;
-    value?: string;
-  }) => (
-    <input id={id} onChange={(event) => onChange(event.target.value)} type="date" value={value} />
-  ),
-}));
+// The real DatePicker is deliberately not mocked here: the picker was inert
+// inside this dialog while a mocked <input type="date"> kept the suite green.
+async function pickDay(label: string, day: string) {
+  fireEvent.click(screen.getByLabelText(label));
+  const calendar = await screen.findByRole('grid');
+  fireEvent.click(within(calendar).getByText(day));
+}
 
 async function seedSubscription(
   context: DataModuleContext,
@@ -87,21 +81,21 @@ describe('RenewDialog', () => {
     const context = await setupSingle();
 
     fireEvent.click(screen.getByRole('button', { name: 'Renovar' }));
-    const coverageStart = screen.getByLabelText('Vigencia desde');
-    const paidUntil = screen.getByLabelText('Pagado hasta');
 
-    expect(coverageStart).toHaveValue('2026-07-20');
-    expect(paidUntil).toHaveValue('2026-08-20');
+    expect(screen.getByLabelText('Vigencia desde')).toHaveTextContent('20 de julio de 2026');
+    expect(screen.getByLabelText('Pagado hasta')).toHaveTextContent('20 de agosto de 2026');
 
-    fireEvent.change(coverageStart, { target: { value: '2026-07-18' } });
-    expect(paidUntil).toHaveValue('2026-08-18');
+    // Backdate coverage; the end date follows the shortcut from the new start.
+    await pickDay('Vigencia desde', '18');
+    expect(screen.getByLabelText('Pagado hasta')).toHaveTextContent('18 de agosto de 2026');
 
     fireEvent.change(screen.getByLabelText('Renovar por'), {
       target: { value: 'bimonthly' },
     });
-    expect(paidUntil).toHaveValue('2026-09-18');
+    expect(screen.getByLabelText('Pagado hasta')).toHaveTextContent('18 de septiembre de 2026');
 
-    fireEvent.change(paidUntil, { target: { value: '2026-09-25' } });
+    // A manual end date wins over the recalculated one.
+    await pickDay('Pagado hasta', '25');
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar renovación' }));
 
     await waitFor(async () => {
@@ -121,9 +115,10 @@ describe('RenewDialog', () => {
     await setupSingle();
 
     fireEvent.click(screen.getByRole('button', { name: 'Renovar' }));
-    fireEvent.change(screen.getByLabelText('Pagado hasta'), {
-      target: { value: '2026-07-19' },
-    });
+    // Weekly keeps both dates inside July, so the end date can be dragged
+    // behind the 20th coverage start without leaving the visible month.
+    fireEvent.change(screen.getByLabelText('Renovar por'), { target: { value: 'weekly' } });
+    await pickDay('Pagado hasta', '19');
 
     expect(
       screen.getByText('La fecha de pagado hasta debe ser igual o posterior al inicio.'),
