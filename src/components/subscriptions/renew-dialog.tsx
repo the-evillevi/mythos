@@ -13,10 +13,11 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import type { SaveRenewalInput } from '@/lib/data/subscriptions.commands';
 import { useRecordRenewal, useRenewSubscription } from '@/lib/data/use-subscription-commands';
-import { isValidCustomDays, nextPaidUntilDate } from '@/lib/domain/billing-period';
+import { addBillingPeriod, isValidCustomDays } from '@/lib/domain/billing-period';
 import { formatDateOnlyLabel } from '@/lib/domain/date-only';
 import { paymentMethodLabels } from '@/lib/domain/payment-method';
 import { subscriptionKindLabels } from '@/lib/domain/subscription-kind';
@@ -46,6 +47,8 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('monthly');
   const [customDays, setCustomDays] = useState('');
+  const [coverageStartDate, setCoverageStartDate] = useState('');
+  const [paidUntilDate, setPaidUntilDate] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [isRenewing, setIsRenewing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,9 +58,16 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
   const selected = subscriptions.find((subscription) => subscription.id === selectedId) ?? null;
 
   function loadSubscription(subscription: SubscriptionDocument) {
+    const nextCustomDays = subscription.custom_days?.toString() ?? '';
+    const nextCoverageStartDate = subscription.paid_until_date;
+
     setSelectedId(subscription.id);
     setBillingPeriod(subscription.billing_period);
-    setCustomDays(subscription.custom_days?.toString() ?? '');
+    setCustomDays(nextCustomDays);
+    setCoverageStartDate(nextCoverageStartDate);
+    setPaidUntilDate(
+      calculatePaidUntilDate(nextCoverageStartDate, subscription.billing_period, nextCustomDays),
+    );
   }
 
   function handleOpenChange(next: boolean) {
@@ -80,13 +90,26 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
 
   const customDayCount = billingPeriod === 'custom' ? Number(customDays) : undefined;
   const needsCustomDays = billingPeriod === 'custom' && !isValidCustomDays(customDayCount);
-  const newPaidUntilDate =
-    selected && !needsCustomDays
-      ? nextPaidUntilDate(selected.paid_until_date, billingPeriod, customDayCount)
-      : null;
+  const hasInvalidDateRange =
+    !coverageStartDate || !paidUntilDate || paidUntilDate < coverageStartDate;
+
+  function handleBillingPeriodChange(nextBillingPeriod: BillingPeriod) {
+    setBillingPeriod(nextBillingPeriod);
+    setPaidUntilDate(calculatePaidUntilDate(coverageStartDate, nextBillingPeriod, customDays));
+  }
+
+  function handleCustomDaysChange(nextCustomDays: string) {
+    setCustomDays(nextCustomDays);
+    setPaidUntilDate(calculatePaidUntilDate(coverageStartDate, billingPeriod, nextCustomDays));
+  }
+
+  function handleCoverageStartChange(nextCoverageStartDate: string) {
+    setCoverageStartDate(nextCoverageStartDate);
+    setPaidUntilDate(calculatePaidUntilDate(nextCoverageStartDate, billingPeriod, customDays));
+  }
 
   async function handleConfirm() {
-    if (!selected || !newPaidUntilDate) {
+    if (!selected || needsCustomDays || hasInvalidDateRange) {
       return;
     }
 
@@ -95,8 +118,8 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
 
     try {
       const result = await renew({
-        billing_period: billingPeriod,
-        custom_days: customDayCount,
+        coverage_start_date: coverageStartDate,
+        new_paid_until_date: paidUntilDate,
         payment_method: paymentMethod,
         subscription_id: selected.id,
       });
@@ -195,7 +218,7 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
               <FieldLabel htmlFor="renew-period">Renovar por</FieldLabel>
               <BillingPeriodSelect
                 id="renew-period"
-                onChange={(event) => setBillingPeriod(event.target.value as BillingPeriod)}
+                onChange={(event) => handleBillingPeriodChange(event.target.value as BillingPeriod)}
                 value={billingPeriod}
               />
             </Field>
@@ -207,12 +230,37 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
                   id="renew-custom-days"
                   inputMode="numeric"
                   min={1}
-                  onChange={(event) => setCustomDays(event.target.value)}
+                  onChange={(event) => handleCustomDaysChange(event.target.value)}
                   type="number"
                   value={customDays}
                 />
               </Field>
             ) : null}
+
+            <Field>
+              <FieldLabel htmlFor="renew-coverage-start">Vigencia desde</FieldLabel>
+              <DatePicker
+                aria-invalid={hasInvalidDateRange}
+                id="renew-coverage-start"
+                onChange={handleCoverageStartChange}
+                value={coverageStartDate}
+              />
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="renew-paid-until">Pagado hasta</FieldLabel>
+              <DatePicker
+                aria-invalid={hasInvalidDateRange}
+                id="renew-paid-until"
+                onChange={setPaidUntilDate}
+                value={paidUntilDate}
+              />
+              {paidUntilDate && coverageStartDate && paidUntilDate < coverageStartDate ? (
+                <FieldError>
+                  La fecha de pagado hasta debe ser igual o posterior al inicio.
+                </FieldError>
+              ) : null}
+            </Field>
 
             <Field>
               <FieldLabel>Método de pago</FieldLabel>
@@ -233,18 +281,11 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
               </div>
             </Field>
 
-            <p className="text-sm text-muted-foreground">
-              {newPaidUntilDate ? (
-                <>
-                  Nuevo pagado hasta:{' '}
-                  <time className="font-medium text-foreground" dateTime={newPaidUntilDate}>
-                    {formatDateOnlyLabel(newPaidUntilDate)}
-                  </time>
-                </>
-              ) : (
-                'Ingresa un número de días de al menos 1.'
-              )}
-            </p>
+            {needsCustomDays ? (
+              <p className="text-sm text-muted-foreground">
+                Ingresa un número de días de al menos 1.
+              </p>
+            ) : null}
 
             <FieldError>{error}</FieldError>
           </div>
@@ -257,7 +298,7 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
             </Button>
           ) : (
             <Button
-              disabled={!selected || isRenewing || !newPaidUntilDate}
+              disabled={!selected || isRenewing || needsCustomDays || hasInvalidDateRange}
               onClick={handleConfirm}
               type="button"
             >
@@ -268,4 +309,24 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
       </DialogContent>
     </Dialog>
   );
+}
+
+function calculatePaidUntilDate(
+  coverageStartDate: string,
+  billingPeriod: BillingPeriod,
+  customDays: string,
+) {
+  if (!coverageStartDate) {
+    return '';
+  }
+
+  try {
+    return addBillingPeriod(
+      coverageStartDate,
+      billingPeriod,
+      billingPeriod === 'custom' ? Number(customDays) : undefined,
+    );
+  } catch {
+    return '';
+  }
 }

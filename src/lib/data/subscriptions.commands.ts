@@ -1,4 +1,3 @@
-import { nextPaidUntilDate } from '@/lib/domain/billing-period';
 import { planKind } from '@/lib/domain/plan-facilities';
 import { newEntityId } from '@/lib/domain/subscriber-identity';
 import type {
@@ -117,11 +116,10 @@ export async function saveSubscription(
 }
 
 export type RenewSubscriptionInput = {
-  billing_period: SubscriptionDocument['billing_period'];
-  custom_days?: number | null;
+  coverage_start_date: string;
+  new_paid_until_date: string;
   payment_method?: PaymentMethod | null;
   subscription_id: string;
-  today?: Date;
 };
 
 export type RenewSubscriptionResult =
@@ -155,28 +153,28 @@ export async function renewSubscription(
   }
 
   const subscription = subscriptionDocument.toJSON();
-  // The chosen period only drives the date math; the stored billing_period is
-  // edited through saveSubscription, not through renewals.
-  const newPaidUntilDate = nextPaidUntilDate(
-    subscription.paid_until_date,
-    input.billing_period,
-    input.custom_days,
-    input.today,
-  );
+
+  if (
+    !input.coverage_start_date ||
+    !input.new_paid_until_date ||
+    input.new_paid_until_date < input.coverage_start_date
+  ) {
+    throw new Error('Renewal paid-until date must be on or after its coverage start date.');
+  }
 
   const updated = await saveSubscription(context, {
     billing_period: subscription.billing_period,
     custom_days: subscription.custom_days,
     id: subscription.id,
     kind: subscription.kind,
-    paid_until_date: newPaidUntilDate,
+    paid_until_date: input.new_paid_until_date,
     start_date: subscription.start_date,
     subscriber_id: subscription.subscriber_id,
   });
 
   const pendingRenewal: SaveRenewalInput = {
     id: newEntityId(),
-    new_paid_until_date: newPaidUntilDate,
+    new_paid_until_date: input.new_paid_until_date,
     payment_method: input.payment_method,
     previous_paid_until_date: subscription.paid_until_date,
     subscription_id: subscription.id,
