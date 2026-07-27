@@ -686,6 +686,33 @@ describe('RxDB data layer', () => {
     await expect(listRenewals(context)).resolves.toEqual([]);
   });
 
+  it('rejects a renewal that would shorten the current coverage', async () => {
+    const context = await createTestContext('organization-1');
+    await saveSubscriber(context, { id: 'subscriber-1', name: 'Ana Torres' });
+    await saveSubscription(context, {
+      billing_period: 'monthly',
+      id: 'subscription-1',
+      kind: 'gym',
+      paid_until_date: '2026-12-31',
+      start_date: '2026-07-01',
+      subscriber_id: 'subscriber-1',
+    });
+
+    // Backdating coverage to July computes an August end date. Honouring it
+    // would drop the five months the member already paid for.
+    await expect(
+      renewSubscription(context, {
+        coverage_start_date: '2026-07-01',
+        new_paid_until_date: '2026-08-01',
+        subscription_id: 'subscription-1',
+      }),
+    ).rejects.toThrow('Renewal paid-until date must not shorten the current coverage.');
+    await expect(listSubscriptions(context)).resolves.toMatchObject([
+      { paid_until_date: '2026-12-31' },
+    ]);
+    await expect(listRenewals(context)).resolves.toEqual([]);
+  });
+
   it('rejects renewing subscriptions outside the active organization', async () => {
     const organizationOne = await createTestContext('organization-1');
     const organizationTwo = await createTestContext('organization-2');

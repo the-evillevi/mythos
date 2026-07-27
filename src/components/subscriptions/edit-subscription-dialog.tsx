@@ -58,7 +58,8 @@ export function EditSubscriptionDialog({
           <DialogTitle>Editar suscripción</DialogTitle>
           <DialogDescription>Actualiza el plan y las fechas de pago.</DialogDescription>
         </DialogHeader>
-        {/* Remounting on each open drops edits abandoned by a previous close. */}
+        {/* DialogContent unmounts on close, so each open starts from the stored
+            subscription and drops edits abandoned by a previous close. */}
         <SubscriptionForm
           defaultValues={{
             billing_period: subscription.billing_period,
@@ -74,7 +75,6 @@ export function EditSubscriptionDialog({
               onArchive={handleArchive}
             />
           }
-          key={open ? 'open' : 'closed'}
           onSubmit={handleSubmit}
           // A plan-based subscription derives its kind from the plan's
           // facilities; editing it here would contradict the catalog.

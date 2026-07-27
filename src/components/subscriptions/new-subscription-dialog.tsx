@@ -63,13 +63,9 @@ export function NewSubscriptionDialog({ subscriberId, trigger }: NewSubscription
           </p>
         ) : null}
         {!isLoading && plans.length > 0 ? (
-          // Remounting on each open drops edits abandoned by a previous close.
-          <PlanSubscriptionForm
-            key={open ? 'open' : 'closed'}
-            onSubmit={handleSubmit}
-            plans={plans}
-            submitLabel="Guardar"
-          />
+          // DialogContent unmounts on close, so each open starts from a blank
+          // form and drops edits abandoned by a previous close.
+          <PlanSubscriptionForm onSubmit={handleSubmit} plans={plans} submitLabel="Guardar" />
         ) : null}
       </DialogContent>
     </Dialog>

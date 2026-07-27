@@ -37,8 +37,6 @@ export type PlanSubscriptionFormValues = {
 
 type PlanSubscriptionFormProps = {
   footer?: ReactNode;
-  // Omitted inside a dialog, which supplies its own close affordance.
-  onCancel?: () => void;
   onSubmit: (values: PlanSubscriptionFormValues) => Promise<void>;
   plans: PlanDocument[];
   submitLabel: string;
@@ -46,7 +44,6 @@ type PlanSubscriptionFormProps = {
 
 export function PlanSubscriptionForm({
   footer,
-  onCancel,
   onSubmit,
   plans,
   submitLabel,
@@ -100,12 +97,9 @@ export function PlanSubscriptionForm({
           values={values}
         />
         <FieldError>{submitError}</FieldError>
+        {/* No "Cancelar": the form only renders inside a dialog, which supplies
+            its own close affordance. */}
         <Field orientation="horizontal">
-          {onCancel ? (
-            <Button onClick={onCancel} type="button" variant="destructive">
-              Cancelar
-            </Button>
-          ) : null}
           <Button disabled={isSubmitting} type="submit">
             {submitLabel}
           </Button>

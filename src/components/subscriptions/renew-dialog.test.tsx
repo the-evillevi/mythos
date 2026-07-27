@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DataLayerContext } from '@/lib/data/data-layer-context';
@@ -14,10 +14,19 @@ import { RenewDialog } from './renew-dialog';
 
 // The real DatePicker is deliberately not mocked here: the picker was inert
 // inside this dialog while a mocked <input type="date"> kept the suite green.
-async function pickDay(label: string, day: string) {
+//
+// `date` is the ISO day to click; day numbers alone are ambiguous once the grid
+// shows adjacent months.
+async function pickDay(label: string, date: string) {
   fireEvent.click(screen.getByLabelText(label));
   const calendar = await screen.findByRole('grid');
-  fireEvent.click(within(calendar).getByText(day));
+  const day = calendar.querySelector(`[data-day="${date}"] button`);
+
+  if (!day) {
+    throw new Error(`No day cell for ${date} in the open calendar.`);
+  }
+
+  fireEvent.click(day);
 }
 
 async function seedSubscription(
@@ -86,7 +95,7 @@ describe('RenewDialog', () => {
     expect(screen.getByLabelText('Pagado hasta')).toHaveTextContent('20 de agosto de 2026');
 
     // Backdate coverage; the end date follows the shortcut from the new start.
-    await pickDay('Vigencia desde', '18');
+    await pickDay('Vigencia desde', '2026-07-18');
     expect(screen.getByLabelText('Pagado hasta')).toHaveTextContent('18 de agosto de 2026');
 
     fireEvent.change(screen.getByLabelText('Renovar por'), {
@@ -95,7 +104,7 @@ describe('RenewDialog', () => {
     expect(screen.getByLabelText('Pagado hasta')).toHaveTextContent('18 de septiembre de 2026');
 
     // A manual end date wins over the recalculated one.
-    await pickDay('Pagado hasta', '25');
+    await pickDay('Pagado hasta', '2026-09-25');
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar renovación' }));
 
     await waitFor(async () => {
@@ -118,12 +127,33 @@ describe('RenewDialog', () => {
     // Weekly keeps both dates inside July, so the end date can be dragged
     // behind the 20th coverage start without leaving the visible month.
     fireEvent.change(screen.getByLabelText('Renovar por'), { target: { value: 'weekly' } });
-    await pickDay('Pagado hasta', '19');
+    await pickDay('Pagado hasta', '2026-07-19');
 
     expect(
       screen.getByText('La fecha de pagado hasta debe ser igual o posterior al inicio.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Confirmar renovación' })).toBeDisabled();
+  });
+
+  it('blocks a renewal that would shorten the current coverage', async () => {
+    const context = await createTestDataContext();
+    await saveSubscriber(context, { id: 'subscriber-1', name: 'Ana Torres' });
+    const subscription = await seedSubscription(context, { paid_until_date: '2026-12-31' });
+    renderDialog(context, [subscription]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Renovar' }));
+    // A weekly period backdated to the 1st ends on the 8th, months short of
+    // the coverage this member already paid for.
+    fireEvent.change(screen.getByLabelText('Renovar por'), { target: { value: 'weekly' } });
+    await pickDay('Vigencia desde', '2026-12-01');
+
+    expect(
+      screen.getByText(/Una renovación no puede acortar la vigencia actual/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirmar renovación' })).toBeDisabled();
+    await expect(listSubscriptions(context)).resolves.toMatchObject([
+      { paid_until_date: '2026-12-31' },
+    ]);
   });
 
   it('records the chosen payment method', async () => {

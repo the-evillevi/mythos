@@ -92,6 +92,11 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
   const needsCustomDays = billingPeriod === 'custom' && !isValidCustomDays(customDayCount);
   const hasInvalidDateRange =
     !coverageStartDate || !paidUntilDate || paidUntilDate < coverageStartDate;
+  // Renewals only extend coverage; an earlier end date would drop days the
+  // member already paid for. Editing the subscription is the way to shorten.
+  const shortensCoverage = Boolean(
+    selected && paidUntilDate && paidUntilDate < selected.paid_until_date,
+  );
 
   function handleBillingPeriodChange(nextBillingPeriod: BillingPeriod) {
     setBillingPeriod(nextBillingPeriod);
@@ -109,7 +114,7 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
   }
 
   async function handleConfirm() {
-    if (!selected || needsCustomDays || hasInvalidDateRange) {
+    if (!selected || needsCustomDays || hasInvalidDateRange || shortensCoverage) {
       return;
     }
 
@@ -260,6 +265,12 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
                   La fecha de pagado hasta debe ser igual o posterior al inicio.
                 </FieldError>
               ) : null}
+              {!hasInvalidDateRange && shortensCoverage && selected ? (
+                <FieldError>
+                  Una renovación no puede acortar la vigencia actual (
+                  {formatDateOnlyLabel(selected.paid_until_date)}).
+                </FieldError>
+              ) : null}
             </Field>
 
             <Field>
@@ -298,7 +309,13 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
             </Button>
           ) : (
             <Button
-              disabled={!selected || isRenewing || needsCustomDays || hasInvalidDateRange}
+              disabled={
+                !selected ||
+                isRenewing ||
+                needsCustomDays ||
+                hasInvalidDateRange ||
+                shortensCoverage
+              }
               onClick={handleConfirm}
               type="button"
             >

@@ -162,6 +162,13 @@ export async function renewSubscription(
     throw new Error('Renewal paid-until date must be on or after its coverage start date.');
   }
 
+  // A renewal only ever extends coverage. Without this guard a backdated
+  // coverage start silently rewrites paid_until_date to an earlier date and
+  // the member loses time they already paid for. Shortening is an edit.
+  if (input.new_paid_until_date < subscription.paid_until_date) {
+    throw new Error('Renewal paid-until date must not shorten the current coverage.');
+  }
+
   const updated = await saveSubscription(context, {
     billing_period: subscription.billing_period,
     custom_days: subscription.custom_days,

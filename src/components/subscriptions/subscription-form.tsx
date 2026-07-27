@@ -58,9 +58,6 @@ export type SubscriptionFormValues = {
 type SubscriptionFormProps = {
   defaultValues?: Partial<SubscriptionFormValues>;
   footer?: ReactNode;
-  // Omitted inside a dialog, which supplies its own close affordance and would
-  // otherwise show a second "Cancelar" next to the archive confirmation's.
-  onCancel?: () => void;
   onSubmit: (values: SubscriptionFormValues) => Promise<void>;
   // Hidden for plan-based subscriptions: their kind derives from the plan's
   // facilities and editing it here would contradict the catalog.
@@ -71,7 +68,6 @@ type SubscriptionFormProps = {
 export function SubscriptionForm({
   defaultValues,
   footer,
-  onCancel,
   onSubmit,
   showKind = true,
   submitLabel,
@@ -193,12 +189,9 @@ export function SubscriptionForm({
           <FieldError>{errors.paid_until_date?.message}</FieldError>
         </Field>
         <FieldError>{submitError}</FieldError>
+        {/* No "Cancelar": the form only renders inside a dialog, which supplies
+            its own close affordance and an archive confirmation of its own. */}
         <Field orientation="horizontal">
-          {onCancel ? (
-            <Button onClick={onCancel} type="button" variant="destructive">
-              Cancelar
-            </Button>
-          ) : null}
           <Button disabled={isSubmitting} type="submit">
             {submitLabel}
           </Button>

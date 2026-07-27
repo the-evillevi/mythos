@@ -25,7 +25,11 @@ export function NewSubscriberPage() {
   const saveSubscriber = useSaveSubscriber();
   const saveSubscription = useSaveSubscription();
   const { isLoading: isLoadingPlans, plans } = useActivePlans();
-  const ids = useRef({ subscriber: newEntityId(), subscription: newEntityId() });
+  // Minted once per page visit so a retried save upserts the same rows instead
+  // of creating duplicates. Lazily, so re-renders do not burn fresh ids.
+  const idsRef = useRef<{ subscriber: string; subscription: string } | null>(null);
+  idsRef.current ??= { subscriber: newEntityId(), subscription: newEntityId() };
+  const ids = idsRef.current;
   const [pendingInitialSubscription, setPendingInitialSubscription] =
     useState<PendingInitialSubscription | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
@@ -33,7 +37,7 @@ export function NewSubscriberPage() {
 
   async function handleSubmit(values: NewSubscriberFormValues) {
     const { initial_subscription: initialSubscription, ...subscriberValues } = values;
-    const subscriber = await saveSubscriber({ id: ids.current.subscriber, ...subscriberValues });
+    const subscriber = await saveSubscriber({ id: ids.subscriber, ...subscriberValues });
 
     if (!initialSubscription) {
       navigate(`/subscribers/${subscriberUrlSegment(subscriber)}/edit`);
@@ -42,7 +46,7 @@ export function NewSubscriberPage() {
 
     const subscriptionInput: SaveSubscriptionInput = {
       billing_period: 'monthly',
-      id: ids.current.subscription,
+      id: ids.subscription,
       paid_until_date: initialSubscription.paid_until_date,
       plan_id: initialSubscription.plan_id,
       start_date: initialSubscription.start_date,
