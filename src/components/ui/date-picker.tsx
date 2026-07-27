@@ -41,19 +41,22 @@ export function DatePicker({
           <ChevronDownIcon aria-hidden className="size-4" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto p-0">
+      {/* Rendered in place, not portaled: inside a modal Dialog a portaled
+          calendar lands outside DialogContent and the dialog's focus trap
+          pulls focus straight back out, leaving the calendar inert. */}
+      <PopoverContent align="start" className="w-auto p-0" portal={false}>
         <Calendar
           className="p-4 [--cell-size:2.75rem]"
           defaultMonth={date}
           locale={es}
           mode="single"
           onSelect={(selected) => {
-            if (selected) {
-              onChange(formatDateOnly(selected));
-            }
-
+            onChange(formatDateOnly(selected));
             setIsOpen(false);
           }}
+          // Without this, re-clicking the selected day deselects it and the
+          // picker closes without reporting a value.
+          required
           selected={date}
         />
       </PopoverContent>
