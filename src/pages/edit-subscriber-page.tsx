@@ -11,7 +11,6 @@ import {
 } from '@/components/subscribers/subscriber-form';
 import { useSubscriber } from '@/lib/data/use-subscriber-summaries';
 import { useArchiveSubscriber, useSaveSubscriber } from '@/lib/data/use-subscriber-commands';
-import { subscriberUrlSegment } from '@/lib/domain/subscriber-identity';
 
 export function EditSubscriberPage() {
   const { slug = '' } = useParams();
@@ -72,7 +71,7 @@ export function EditSubscriberPage() {
             submitLabel="Guardar"
           />
           <SubscriptionListSection
-            subscriberSlug={subscriberUrlSegment(subscriber)}
+            subscriberId={subscriber.id}
             subscriptions={subscriber.subscriptions}
           />
           <DayVisitHistorySection subscriberId={subscriber.id} />

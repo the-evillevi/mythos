@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
 import { z } from 'zod';
 
 import { BillingPeriodSelect } from '@/components/subscriptions/billing-period-select';
@@ -57,9 +56,11 @@ export type SubscriptionFormValues = {
 };
 
 type SubscriptionFormProps = {
-  cancelTo: string;
   defaultValues?: Partial<SubscriptionFormValues>;
   footer?: ReactNode;
+  // Omitted inside a dialog, which supplies its own close affordance and would
+  // otherwise show a second "Cancelar" next to the archive confirmation's.
+  onCancel?: () => void;
   onSubmit: (values: SubscriptionFormValues) => Promise<void>;
   // Hidden for plan-based subscriptions: their kind derives from the plan's
   // facilities and editing it here would contradict the catalog.
@@ -68,9 +69,9 @@ type SubscriptionFormProps = {
 };
 
 export function SubscriptionForm({
-  cancelTo,
   defaultValues,
   footer,
+  onCancel,
   onSubmit,
   showKind = true,
   submitLabel,
@@ -193,9 +194,11 @@ export function SubscriptionForm({
         </Field>
         <FieldError>{submitError}</FieldError>
         <Field orientation="horizontal">
-          <Button asChild variant="destructive">
-            <Link to={cancelTo}>Cancelar</Link>
-          </Button>
+          {onCancel ? (
+            <Button onClick={onCancel} type="button" variant="destructive">
+              Cancelar
+            </Button>
+          ) : null}
           <Button disabled={isSubmitting} type="submit">
             {submitLabel}
           </Button>

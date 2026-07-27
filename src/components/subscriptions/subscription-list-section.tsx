@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom';
-
+import { EditSubscriptionDialog } from '@/components/subscriptions/edit-subscription-dialog';
+import { NewSubscriptionDialog } from '@/components/subscriptions/new-subscription-dialog';
 import { RenewDialog } from '@/components/subscriptions/renew-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -10,8 +10,8 @@ import { subscriptionKindLabels } from '@/lib/domain/subscription-kind';
 import type { SubscriptionDocument } from '@/lib/local-db/monsterly-db';
 
 type SubscriptionListSectionProps = {
-  // Route segment only (slug, or id as fallback); never used as an FK.
-  subscriberSlug: string;
+  // The FK the subscription dialogs write against; never a slug route param.
+  subscriberId: string;
   subscriptions: SubscriptionDocument[];
 };
 
@@ -24,16 +24,14 @@ function formatPeriodLabel(subscription: SubscriptionDocument) {
 }
 
 export function SubscriptionListSection({
-  subscriberSlug,
+  subscriberId,
   subscriptions,
 }: SubscriptionListSectionProps) {
   return (
     <section aria-label="Suscripciones" className="grid w-full max-w-sm gap-4 border-t pt-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold text-foreground">Suscripciones</h2>
-        <Button asChild size="sm">
-          <Link to={`/subscribers/${subscriberSlug}/subscriptions/new`}>Agregar suscripción</Link>
-        </Button>
+        <NewSubscriptionDialog subscriberId={subscriberId} />
       </div>
       {subscriptions.length === 0 ? (
         <p className="text-muted-foreground">Sin suscripciones.</p>
@@ -71,14 +69,20 @@ export function SubscriptionListSection({
                 </dl>
                 <div className="flex flex-wrap items-center gap-2">
                   <RenewDialog subscriptions={[subscription]} />
-                  <Button asChild size="sm" variant="secondary">
-                    <Link
-                      aria-label={`Editar suscripción ${subscriptionKindLabels[subscription.kind]} pagada hasta ${formatDateOnlyLabel(subscription.paid_until_date)}`}
-                      to={`/subscribers/${subscriberSlug}/subscriptions/${subscription.id}/edit`}
-                    >
-                      Editar
-                    </Link>
-                  </Button>
+                  <EditSubscriptionDialog
+                    subscriberId={subscriberId}
+                    subscription={subscription}
+                    trigger={
+                      <Button
+                        aria-label={`Editar suscripción ${subscriptionKindLabels[subscription.kind]} pagada hasta ${formatDateOnlyLabel(subscription.paid_until_date)}`}
+                        size="sm"
+                        type="button"
+                        variant="secondary"
+                      >
+                        Editar
+                      </Button>
+                    }
+                  />
                 </div>
               </Card>
             </li>

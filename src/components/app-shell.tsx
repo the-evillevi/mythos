@@ -7,9 +7,7 @@ import { UpdatePrompt } from '@/components/update-prompt';
 import { DashboardPage } from '@/pages/dashboard-page';
 import { DayVisitsPage } from '@/pages/day-visits-page';
 import { EditSubscriberPage } from '@/pages/edit-subscriber-page';
-import { EditSubscriptionPage } from '@/pages/edit-subscription-page';
 import { NewSubscriberPage } from '@/pages/new-subscriber-page';
-import { NewSubscriptionPage } from '@/pages/new-subscription-page';
 import { SettingsPage } from '@/pages/settings-page';
 import { SubscribersPage } from '@/pages/subscribers-page';
 
@@ -33,11 +31,6 @@ export function AppShell() {
             <Route path="/subscribers" element={<SubscribersPage />} />
             <Route path="/subscribers/new" element={<NewSubscriberPage />} />
             <Route path="/subscribers/:slug/edit" element={<EditSubscriberPage />} />
-            <Route path="/subscribers/:slug/subscriptions/new" element={<NewSubscriptionPage />} />
-            <Route
-              path="/subscribers/:slug/subscriptions/:subscriptionId/edit"
-              element={<EditSubscriptionPage />}
-            />
             <Route path="/vencidos" element={<Navigate to="/subscribers?tab=vencidos" replace />} />
             <Route
               path="/por-vencer"

@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
@@ -37,16 +36,17 @@ export type PlanSubscriptionFormValues = {
 };
 
 type PlanSubscriptionFormProps = {
-  cancelTo: string;
   footer?: ReactNode;
+  // Omitted inside a dialog, which supplies its own close affordance.
+  onCancel?: () => void;
   onSubmit: (values: PlanSubscriptionFormValues) => Promise<void>;
   plans: PlanDocument[];
   submitLabel: string;
 };
 
 export function PlanSubscriptionForm({
-  cancelTo,
   footer,
+  onCancel,
   onSubmit,
   plans,
   submitLabel,
@@ -101,9 +101,11 @@ export function PlanSubscriptionForm({
         />
         <FieldError>{submitError}</FieldError>
         <Field orientation="horizontal">
-          <Button asChild variant="destructive">
-            <Link to={cancelTo}>Cancelar</Link>
-          </Button>
+          {onCancel ? (
+            <Button onClick={onCancel} type="button" variant="destructive">
+              Cancelar
+            </Button>
+          ) : null}
           <Button disabled={isSubmitting} type="submit">
             {submitLabel}
           </Button>
