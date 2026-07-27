@@ -98,10 +98,10 @@ describe('SubscriberList', () => {
     expect(screen.getAllByRole('button', { name: 'Renovar' })).toHaveLength(1);
   });
 
-  it('shows the PIN and records a visit from the card action', () => {
+  it('shows phone as the member identifier and records a visit from the card action', () => {
     const recordSubscriber = renderList([summary()]);
 
-    expect(screen.getByText('PIN 123456')).toBeInTheDocument();
+    expect(screen.queryByText(/PIN/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Registrar entrada' }));
 
     expect(recordSubscriber).toHaveBeenCalledWith('subscriber-1');

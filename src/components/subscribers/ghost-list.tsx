@@ -55,9 +55,6 @@ export function GhostList({ ghosts }: GhostListProps) {
                   ) : (
                     <span className="text-sm text-muted-foreground">Sin teléfono</span>
                   )}
-                  <span className="text-xs font-medium tabular-nums text-muted-foreground">
-                    PIN {ghost.checkInCode ?? '—'}
-                  </span>
                 </div>
               </div>
               <div className="grid gap-2 sm:justify-items-end">

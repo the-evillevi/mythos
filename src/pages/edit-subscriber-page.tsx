@@ -49,12 +49,10 @@ export function EditSubscriberPage() {
       ) : null}
       {!isLoading && subscriber ? (
         <div className="grid gap-6">
-          {subscriber.check_in_code ? (
-            <p className="text-sm text-muted-foreground">
-              Código de acceso:{' '}
-              <strong className="text-foreground">{subscriber.check_in_code}</strong>
-            </p>
-          ) : null}
+          <p className="text-sm text-muted-foreground">
+            Teléfono:{' '}
+            <strong className="text-foreground">{subscriber.phone_number ?? 'Sin teléfono'}</strong>
+          </p>
           <SubscriberForm
             defaultValues={{
               gender: subscriber.gender,

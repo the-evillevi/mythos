@@ -124,7 +124,7 @@ export function DayVisitsPage() {
                     autoComplete="off"
                     id="day-visit-subscriber"
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Nombre, celular o PIN"
+                    placeholder="Nombre o celular"
                     value={query}
                   />
                 )}
@@ -151,8 +151,7 @@ export function DayVisitsPage() {
                                 {subscriber.name}
                               </span>
                               <span className="text-xs text-muted-foreground">
-                                {subscriber.phoneNumber ?? 'Sin celular'} · PIN{' '}
-                                {subscriber.checkInCode ?? '—'}
+                                {subscriber.phoneNumber ?? 'Sin celular'}
                               </span>
                             </span>
                           </button>
