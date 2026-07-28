@@ -7,6 +7,7 @@ import { saveSubscriber } from '@/lib/data/subscribers.commands';
 import { saveSubscription } from '@/lib/data/subscriptions.commands';
 import { listRenewals, listSubscriptions } from '@/lib/data/subscriptions.queries';
 import { addBillingPeriod } from '@/lib/domain/billing-period';
+import { formatDateOnly, todayDateOnly } from '@/lib/domain/date-only';
 import type { SubscriptionDocument } from '@/lib/local-db/monsterly-db';
 import { cleanupTestDatabase, createTestDataContext } from '@/test/test-data-layer';
 
@@ -27,6 +28,15 @@ async function pickDay(label: string, date: string) {
   }
 
   fireEvent.click(day);
+}
+
+// The expiry warning is relative to the real clock, so these fixtures move with
+// it rather than pinning a date that rots.
+function daysFromToday(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+
+  return formatDateOnly(date);
 }
 
 async function seedSubscription(
@@ -154,6 +164,57 @@ describe('RenewDialog', () => {
     await expect(listSubscriptions(context)).resolves.toMatchObject([
       { paid_until_date: '2026-12-31' },
     ]);
+  });
+
+  it('warns without blocking when the renewal still ends in the past', async () => {
+    const context = await createTestDataContext();
+    await saveSubscriber(context, { id: 'subscriber-1', name: 'Ana Torres' });
+    // Lapsed by more than a billing period, so continuing from the old end date
+    // lands before today.
+    const subscription = await seedSubscription(context, {
+      paid_until_date: daysFromToday(-120),
+    });
+    renderDialog(context, [subscription]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Renovar' }));
+
+    expect(await screen.findByText(/el miembro seguirá vencido/)).toBeInTheDocument();
+    // A warning, not a block.
+    expect(screen.getByRole('button', { name: 'Confirmar renovación' })).toBeEnabled();
+  });
+
+  it('moves coverage to today from the warning and clears it', async () => {
+    const context = await createTestDataContext();
+    await saveSubscriber(context, { id: 'subscriber-1', name: 'Ana Torres' });
+    const subscription = await seedSubscription(context, {
+      paid_until_date: daysFromToday(-120),
+    });
+    renderDialog(context, [subscription]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Renovar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Empezar hoy' }));
+
+    expect(screen.queryByText(/el miembro seguirá vencido/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar renovación' }));
+
+    await waitFor(async () => {
+      await expect(listSubscriptions(context)).resolves.toMatchObject([
+        { paid_until_date: addBillingPeriod(todayDateOnly(), 'monthly') },
+      ]);
+    });
+  });
+
+  it('does not warn when the renewal already lands in the future', async () => {
+    const context = await createTestDataContext();
+    await saveSubscriber(context, { id: 'subscriber-1', name: 'Ana Torres' });
+    const subscription = await seedSubscription(context, { paid_until_date: daysFromToday(30) });
+    renderDialog(context, [subscription]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Renovar' }));
+
+    expect(await screen.findByLabelText('Renovar por')).toBeInTheDocument();
+    expect(screen.queryByText(/el miembro seguirá vencido/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Empezar hoy' })).not.toBeInTheDocument();
   });
 
   it('records the chosen payment method', async () => {

@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input';
 import type { SaveRenewalInput } from '@/lib/data/subscriptions.commands';
 import { useRecordRenewal, useRenewSubscription } from '@/lib/data/use-subscription-commands';
 import { addBillingPeriod, isValidCustomDays } from '@/lib/domain/billing-period';
-import { formatDateOnlyLabel } from '@/lib/domain/date-only';
+import { formatDateOnlyLabel, todayDateOnly } from '@/lib/domain/date-only';
 import { paymentMethodLabels } from '@/lib/domain/payment-method';
 import { subscriptionKindLabels } from '@/lib/domain/subscription-kind';
 import {
@@ -97,6 +97,10 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
   const shortensCoverage = Boolean(
     selected && paidUntilDate && paidUntilDate < selected.paid_until_date,
   );
+  // Seeding coverage from the old end date is right for a recently lapsed
+  // member — that is the whole point of backdating. But once the gap exceeds a
+  // billing period the renewal lands in the past and leaves them Vencido.
+  const endsInThePast = Boolean(paidUntilDate) && paidUntilDate < todayDateOnly();
 
   function handleBillingPeriodChange(nextBillingPeriod: BillingPeriod) {
     setBillingPeriod(nextBillingPeriod);
@@ -270,6 +274,24 @@ export function RenewDialog({ defaultSubscriptionId, subscriptions, trigger }: R
                   Una renovación no puede acortar la vigencia actual (
                   {formatDateOnlyLabel(selected.paid_until_date)}).
                 </FieldError>
+              ) : null}
+              {!hasInvalidDateRange && !shortensCoverage && endsInThePast ? (
+                // A warning, not a block: backdating this far is a legitimate
+                // correction, so the operator decides.
+                <div className="grid justify-items-start gap-2" role="status">
+                  <p className="text-sm text-muted-foreground">
+                    Esta renovación termina el {formatDateOnlyLabel(paidUntilDate)}, así que el
+                    miembro seguirá vencido.
+                  </p>
+                  <Button
+                    onClick={() => handleCoverageStartChange(todayDateOnly())}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    Empezar hoy
+                  </Button>
+                </div>
               ) : null}
             </Field>
 
