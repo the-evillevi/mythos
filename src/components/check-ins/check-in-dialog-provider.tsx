@@ -27,6 +27,7 @@ import { useGetSubscriberSummary, useRecordCheckIn } from '@/lib/data/use-check-
 import { ExpiredSubscriberCheckInError } from '@/lib/data/check-ins.commands';
 import { useSubscriberSummaries } from '@/lib/data/use-subscriber-summaries';
 import { findSubscriberMatches } from '@/lib/domain/fuzzy-search';
+import { normalizePhoneDigits } from '@/lib/domain/phone-number';
 
 const resultClearMs = 8_000;
 
@@ -173,9 +174,13 @@ export function CheckInDialogProvider({ children }: { children: ReactNode }) {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     const trimmed = query.trim();
-    const digits = trimmed.replace(/\D/g, '');
+    // Normalized on both sides so the stored format does not have to match what
+    // the operator types.
+    const digits = normalizePhoneDigits(trimmed);
     const exactPhoneMatches = digits
-      ? summaries.filter((summary) => summary.phoneNumber?.replace(/\D/g, '') === digits)
+      ? summaries.filter(
+          (summary) => summary.phoneNumber && normalizePhoneDigits(summary.phoneNumber) === digits,
+        )
       : [];
 
     if (exactPhoneMatches.length === 1) {

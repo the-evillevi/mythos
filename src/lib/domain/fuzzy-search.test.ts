@@ -86,6 +86,23 @@ describe('findSubscriberMatches', () => {
     expect(findSubscriberMatches(subscribers, 'marta')[0]?.name).toBe('Martha López');
   });
 
+  it('matches across stored and typed phone formats', () => {
+    const mixed = [
+      { name: 'Ana Torres', phoneNumber: '5511223344' },
+      { name: 'Beto Ruiz', phoneNumber: '+52 55 9988 7766' },
+    ];
+
+    // Stored bare, searched with a country code: used to return nothing at all,
+    // because '5511223344'.includes('525511223344') is false.
+    expect(findSubscriberMatches(mixed, '+52 55 1122 3344').map(({ name }) => name)).toEqual([
+      'Ana Torres',
+    ]);
+    // And the reverse direction.
+    expect(findSubscriberMatches(mixed, '5599887766').map(({ name }) => name)).toEqual([
+      'Beto Ruiz',
+    ]);
+  });
+
   it('finds formatted phone digits but never check-in-code fragments', () => {
     expect(findSubscriberMatches(subscribers, '11112222')[0]?.name).toBe('José Ramírez');
     expect(findSubscriberMatches(subscribers, '7748')).toEqual([]);

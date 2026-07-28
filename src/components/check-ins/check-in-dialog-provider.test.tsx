@@ -92,6 +92,22 @@ describe('CheckInDialogProvider', () => {
     await waitFor(() => expect(input).toHaveFocus());
   });
 
+  it('records a member whose stored phone format differs from the typed one', async () => {
+    const context = await createTestDataContext();
+    // Stored bare; the operator types it with a country code.
+    await seedMember(context, { phone_number: '5511223344' });
+    renderProvider(context, <DialogHarness />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir check-in' }));
+    const input = await screen.findByLabelText('Miembro');
+    fireEvent.change(input, { target: { value: '+52 55 1122 3344' } });
+    await screen.findByRole('button', { name: /José Ramírez/ });
+    fireEvent.submit(input.closest('form')!);
+
+    expect(await screen.findByText('Acceso registrado')).toBeInTheDocument();
+    await expect(listCheckIns(context)).resolves.toHaveLength(1);
+  });
+
   it('requires selecting a result when members share the same phone', async () => {
     const context = await createTestDataContext();
     await seedMember(context, { phone_number: '+52 55 1122 3344' });

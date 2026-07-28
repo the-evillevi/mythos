@@ -1,3 +1,5 @@
+import { normalizePhoneDigits } from './phone-number';
+
 /** Lowercase and strip diacritics so "José" matches "jose". */
 export function normalizeText(value: string): string {
   return value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -78,10 +80,12 @@ function subscriberMatchRank(subscriber: SearchableSubscriber, query: string): n
     return null;
   }
 
-  const digitsQuery = trimmed.replace(/\D/g, '');
+  // Both sides are normalized so a number stored with a country code still
+  // matches one typed without it, and vice versa.
+  const digitsQuery = normalizePhoneDigits(trimmed);
 
   if (digitsQuery && subscriber.phoneNumber) {
-    const phoneDigits = subscriber.phoneNumber.replace(/\D/g, '');
+    const phoneDigits = normalizePhoneDigits(subscriber.phoneNumber);
 
     if (phoneDigits === digitsQuery) {
       return 0;
