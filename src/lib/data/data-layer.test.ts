@@ -470,9 +470,9 @@ describe('RxDB data layer', () => {
     });
 
     await renewSubscription(context, {
-      billing_period: 'monthly',
+      coverage_start_date: '2026-08-04',
+      new_paid_until_date: '2026-09-04',
       subscription_id: 'subscription-1',
-      today: new Date(2026, 6, 4),
     });
 
     // The renewal path does not resend plan fields; the snapshot survives.
@@ -547,9 +547,9 @@ describe('RxDB data layer', () => {
     });
 
     await renewSubscription(context, {
-      billing_period: 'monthly',
+      coverage_start_date: '2026-07-20',
+      new_paid_until_date: '2026-08-20',
       subscription_id: 'subscription-1',
-      today: new Date(2026, 6, 4),
     });
 
     await expect(listSubscriptions(context)).resolves.toMatchObject([
@@ -583,10 +583,10 @@ describe('RxDB data layer', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     const result = await renewSubscription(context, {
-      billing_period: 'monthly',
+      coverage_start_date: '2026-07-20',
+      new_paid_until_date: '2026-08-20',
       payment_method: 'card',
       subscription_id: 'subscription-1',
-      today: new Date(2026, 6, 4),
     });
 
     expect(result.status).toBe('audit-pending');
@@ -610,7 +610,7 @@ describe('RxDB data layer', () => {
     ]);
   });
 
-  it('renews an expired subscription from today', async () => {
+  it('accepts explicit backdated coverage without changing the stored period', async () => {
     const context = await createTestContext('organization-1');
     await saveSubscriber(context, { id: 'subscriber-1', name: 'Ana Torres' });
     await saveSubscription(context, {
@@ -623,21 +623,21 @@ describe('RxDB data layer', () => {
     });
 
     await renewSubscription(context, {
-      billing_period: 'weekly',
+      coverage_start_date: '2026-06-20',
+      new_paid_until_date: '2026-06-27',
       subscription_id: 'subscription-1',
-      today: new Date(2026, 6, 4),
     });
 
     await expect(listSubscriptions(context)).resolves.toMatchObject([
       // The one-off weekly renewal does not change the stored billing period.
-      { billing_period: 'monthly', id: 'subscription-1', paid_until_date: '2026-07-11' },
+      { billing_period: 'monthly', id: 'subscription-1', paid_until_date: '2026-06-27' },
     ]);
     await expect(listRenewals(context)).resolves.toMatchObject([
-      { new_paid_until_date: '2026-07-11', previous_paid_until_date: '2026-06-20' },
+      { new_paid_until_date: '2026-06-27', previous_paid_until_date: '2026-06-20' },
     ]);
   });
 
-  it('renews custom periods using the given day count', async () => {
+  it('accepts an explicit manually overridden paid-until date', async () => {
     const context = await createTestContext('organization-1');
     await saveSubscriber(context, { id: 'subscriber-1', name: 'Ana Torres' });
     await saveSubscription(context, {
@@ -651,15 +651,66 @@ describe('RxDB data layer', () => {
     });
 
     await renewSubscription(context, {
-      billing_period: 'custom',
-      custom_days: 15,
+      coverage_start_date: '2026-07-20',
+      new_paid_until_date: '2026-09-01',
       subscription_id: 'subscription-1',
-      today: new Date(2026, 6, 4),
     });
 
     await expect(listSubscriptions(context)).resolves.toMatchObject([
-      { id: 'subscription-1', paid_until_date: '2026-08-04' },
+      { id: 'subscription-1', paid_until_date: '2026-09-01' },
     ]);
+  });
+
+  it('rejects a renewal end date before its coverage start', async () => {
+    const context = await createTestContext('organization-1');
+    await saveSubscriber(context, { id: 'subscriber-1', name: 'Ana Torres' });
+    await saveSubscription(context, {
+      billing_period: 'monthly',
+      id: 'subscription-1',
+      kind: 'gym',
+      paid_until_date: '2026-07-20',
+      start_date: '2026-07-01',
+      subscriber_id: 'subscriber-1',
+    });
+
+    await expect(
+      renewSubscription(context, {
+        coverage_start_date: '2026-07-20',
+        new_paid_until_date: '2026-07-19',
+        subscription_id: 'subscription-1',
+      }),
+    ).rejects.toThrow('Renewal paid-until date must be on or after its coverage start date.');
+    await expect(listSubscriptions(context)).resolves.toMatchObject([
+      { paid_until_date: '2026-07-20' },
+    ]);
+    await expect(listRenewals(context)).resolves.toEqual([]);
+  });
+
+  it('rejects a renewal that would shorten the current coverage', async () => {
+    const context = await createTestContext('organization-1');
+    await saveSubscriber(context, { id: 'subscriber-1', name: 'Ana Torres' });
+    await saveSubscription(context, {
+      billing_period: 'monthly',
+      id: 'subscription-1',
+      kind: 'gym',
+      paid_until_date: '2026-12-31',
+      start_date: '2026-07-01',
+      subscriber_id: 'subscriber-1',
+    });
+
+    // Backdating coverage to July computes an August end date. Honouring it
+    // would drop the five months the member already paid for.
+    await expect(
+      renewSubscription(context, {
+        coverage_start_date: '2026-07-01',
+        new_paid_until_date: '2026-08-01',
+        subscription_id: 'subscription-1',
+      }),
+    ).rejects.toThrow('Renewal paid-until date must not shorten the current coverage.');
+    await expect(listSubscriptions(context)).resolves.toMatchObject([
+      { paid_until_date: '2026-12-31' },
+    ]);
+    await expect(listRenewals(context)).resolves.toEqual([]);
   });
 
   it('rejects renewing subscriptions outside the active organization', async () => {
@@ -677,7 +728,8 @@ describe('RxDB data layer', () => {
 
     await expect(
       renewSubscription(organizationTwo, {
-        billing_period: 'monthly',
+        coverage_start_date: '2026-07-20',
+        new_paid_until_date: '2026-08-20',
         subscription_id: 'subscription-1',
       }),
     ).rejects.toThrow('Subscription must belong to the active organization.');

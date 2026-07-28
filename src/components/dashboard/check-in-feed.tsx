@@ -25,7 +25,7 @@ export function CheckInFeed({ items }: CheckInFeedProps) {
       <CardContent>
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Todavía no hay entradas. Aparecerán aquí en cuanto alguien registre su código.
+            Todavía no hay entradas. Aparecerán aquí en cuanto alguien registre su entrada.
           </p>
         ) : (
           <ul className="divide-y" aria-label="Entradas recientes">

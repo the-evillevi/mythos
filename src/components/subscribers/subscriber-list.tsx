@@ -53,10 +53,9 @@ export function SubscriberList({
                       >
                         {subscriber.phoneNumber}
                       </a>
-                    ) : null}
-                    <span className="text-xs font-medium tabular-nums text-muted-foreground">
-                      PIN {subscriber.checkInCode ?? '—'}
-                    </span>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">Sin teléfono</span>
+                    )}
                   </div>
                 </div>
                 <div className="grid gap-2 sm:justify-items-end">

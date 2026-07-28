@@ -75,10 +75,10 @@ describe('findSubscriberMatches', () => {
     { checkInCode: '774829', name: 'Lucía Santos', phoneNumber: '+52 55 3333 4444' },
   ];
 
-  it('ranks exact PIN ahead of PIN and phone substrings', () => {
+  it('ranks an exact phone ahead of partial phone matches', () => {
     expect(
-      findSubscriberMatches(subscribers, '482913').map((subscriber) => subscriber.name),
-    ).toEqual(['José Ramírez', 'Martha López']);
+      findSubscriberMatches(subscribers, '+52 55 4829 1300').map((subscriber) => subscriber.name),
+    ).toEqual(['Martha López']);
   });
 
   it('finds normalized and one-edit names', () => {
@@ -86,9 +86,27 @@ describe('findSubscriberMatches', () => {
     expect(findSubscriberMatches(subscribers, 'marta')[0]?.name).toBe('Martha López');
   });
 
-  it('finds formatted phone digits and PIN fragments', () => {
+  it('matches across stored and typed phone formats', () => {
+    const mixed = [
+      { name: 'Ana Torres', phoneNumber: '5511223344' },
+      { name: 'Beto Ruiz', phoneNumber: '+52 55 9988 7766' },
+    ];
+
+    // Stored bare, searched with a country code: used to return nothing at all,
+    // because '5511223344'.includes('525511223344') is false.
+    expect(findSubscriberMatches(mixed, '+52 55 1122 3344').map(({ name }) => name)).toEqual([
+      'Ana Torres',
+    ]);
+    // And the reverse direction.
+    expect(findSubscriberMatches(mixed, '5599887766').map(({ name }) => name)).toEqual([
+      'Beto Ruiz',
+    ]);
+  });
+
+  it('finds formatted phone digits but never check-in-code fragments', () => {
     expect(findSubscriberMatches(subscribers, '11112222')[0]?.name).toBe('José Ramírez');
-    expect(findSubscriberMatches(subscribers, '7748')[0]?.name).toBe('Lucía Santos');
+    expect(findSubscriberMatches(subscribers, '7748')).toEqual([]);
+    expect(findSubscriberMatches(subscribers, '774829')).toEqual([]);
   });
 
   it('requires two characters and caps the result list', () => {

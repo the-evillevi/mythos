@@ -8,7 +8,7 @@ import type { GhostRecord } from '@/lib/domain/ghosts';
 import { GhostList } from './ghost-list';
 
 describe('GhostList', () => {
-  it('shows structured initials and PIN and records a visit from the card', () => {
+  it('shows structured initials and phone without PIN and records a visit from the card', () => {
     const recordSubscriber = vi.fn().mockResolvedValue(undefined);
     const ghost: GhostRecord = {
       checkInCode: '654321',
@@ -36,7 +36,8 @@ describe('GhostList', () => {
     );
 
     expect(screen.getByText('JR')).toBeInTheDocument();
-    expect(screen.getByText('PIN 654321')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '+52 55 1234 5678' })).toBeInTheDocument();
+    expect(screen.queryByText(/PIN/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Registrar entrada' }));
 
     expect(recordSubscriber).toHaveBeenCalledWith('member-1');

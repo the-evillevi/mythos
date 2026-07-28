@@ -1,3 +1,5 @@
+import { normalizePhoneDigits } from './phone-number';
+
 /** Lowercase and strip diacritics so "José" matches "jose". */
 export function normalizeText(value: string): string {
   return value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -67,7 +69,6 @@ export function isWithinOneEdit(a: string, b: string): boolean {
 }
 
 export type SearchableSubscriber = {
-  checkInCode?: string;
   name: string;
   phoneNumber?: string;
 };
@@ -79,22 +80,19 @@ function subscriberMatchRank(subscriber: SearchableSubscriber, query: string): n
     return null;
   }
 
-  const digitsQuery = trimmed.replace(/\D/g, '');
-  const checkInCode = subscriber.checkInCode?.replace(/\D/g, '');
-
-  if (digitsQuery && checkInCode === digitsQuery) {
-    return 0;
-  }
-
-  if (digitsQuery && checkInCode?.includes(digitsQuery)) {
-    return 1;
-  }
+  // Both sides are normalized so a number stored with a country code still
+  // matches one typed without it, and vice versa.
+  const digitsQuery = normalizePhoneDigits(trimmed);
 
   if (digitsQuery && subscriber.phoneNumber) {
-    const phoneDigits = subscriber.phoneNumber.replace(/\D/g, '');
+    const phoneDigits = normalizePhoneDigits(subscriber.phoneNumber);
+
+    if (phoneDigits === digitsQuery) {
+      return 0;
+    }
 
     if (phoneDigits.includes(digitsQuery)) {
-      return 2;
+      return 1;
     }
   }
 
@@ -103,7 +101,7 @@ function subscriberMatchRank(subscriber: SearchableSubscriber, query: string): n
   const tokens = normalizeText(trimmed).split(/\s+/).filter(Boolean);
 
   if (tokens.every((token) => normalizedName.includes(token))) {
-    return 3;
+    return 2;
   }
 
   if (
@@ -113,7 +111,7 @@ function subscriberMatchRank(subscriber: SearchableSubscriber, query: string): n
         (token.length >= 4 && nameWords.some((word) => isWithinOneEdit(word, token))),
     )
   ) {
-    return 4;
+    return 3;
   }
 
   return null;

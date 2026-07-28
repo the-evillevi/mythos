@@ -62,9 +62,14 @@ export function DashboardPage() {
       title="Dashboard"
       subtitle="El pulso operativo de tu gimnasio de un vistazo."
       actions={
-        <Button asChild>
-          <Link to="/day-visits">Registrar visita</Link>
-        </Button>
+        <>
+          <Button onClick={openSearch} type="button">
+            Registrar Check-in
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/day-visits">Registrar visita</Link>
+          </Button>
+        </>
       }
     >
       <section

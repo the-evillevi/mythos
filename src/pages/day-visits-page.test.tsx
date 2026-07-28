@@ -59,12 +59,18 @@ describe('DayVisitsPage', () => {
 
   it('searches and links a member, then clears the selection after saving', async () => {
     const context = await createTestDataContext();
-    await saveSubscriber(context, { id: 'subscriber-1', name: 'Ana Torres' });
+    await saveSubscriber(context, {
+      id: 'subscriber-1',
+      name: 'Ana Torres',
+      phone_number: '+52 55 1111 2222',
+    });
     await renderPage();
 
     fireEvent.change(screen.getByLabelText('Vincular miembro (opcional)'), {
       target: { value: 'Ana' },
     });
+    expect(await screen.findByText('+52 55 1111 2222')).toBeInTheDocument();
+    expect(screen.queryByText(/PIN/i)).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: /Ana Torres/ }));
     fireEvent.click(screen.getByRole('button', { name: 'CrossFit $60' }));
 

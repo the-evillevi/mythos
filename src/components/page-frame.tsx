@@ -20,7 +20,9 @@ export function PageFrame({ actions, children, subtitle, title }: PageFrameProps
           </h1>
           <p className="text-sm text-muted-foreground sm:text-base">{subtitle}</p>
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? (
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{actions}</div>
+        ) : null}
       </div>
       {children}
     </section>

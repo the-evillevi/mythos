@@ -44,16 +44,22 @@ function renderProvider(context: DataModuleContext, children: React.ReactNode) {
 
 async function seedMember(
   context: DataModuleContext,
-  overrides: { name?: string; paidUntil?: string; phone_number?: string } = {},
+  overrides: {
+    id?: string;
+    name?: string;
+    paidUntil?: string;
+    phone_number?: string;
+    subscriptionId?: string;
+  } = {},
 ) {
   const subscriber = await saveSubscriber(context, {
-    id: 'member-1',
+    id: overrides.id ?? 'member-1',
     name: overrides.name ?? 'José Ramírez',
     phone_number: overrides.phone_number ?? '+52 55 1122 3344',
   });
   await saveSubscription(context, {
     billing_period: 'monthly',
-    id: 'subscription-1',
+    id: overrides.subscriptionId ?? 'subscription-1',
     kind: 'gym',
     paid_until_date: overrides.paidUntil ?? '2999-12-31',
     start_date: '2026-01-01',
@@ -69,19 +75,61 @@ describe('CheckInDialogProvider', () => {
     await cleanupTestDatabase();
   });
 
-  it('records an exact PIN submitted through the scanner form and restores focus', async () => {
+  it('records a unique exact phone submitted through the form and restores focus', async () => {
     const context = await createTestDataContext();
     const subscriber = await seedMember(context);
     renderProvider(context, <DialogHarness />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Abrir check-in' }));
     const input = await screen.findByLabelText('Miembro');
-    fireEvent.change(input, { target: { value: subscriber.check_in_code } });
+    fireEvent.change(input, { target: { value: subscriber.phone_number } });
+    await screen.findByRole('button', { name: /José Ramírez/ });
+    fireEvent.submit(input.closest('form')!);
+
+    expect(await screen.findByText('Acceso registrado')).toBeInTheDocument();
+    expect(screen.queryByText(/PIN/i)).not.toBeInTheDocument();
+    await expect(listCheckIns(context)).resolves.toHaveLength(1);
+    await waitFor(() => expect(input).toHaveFocus());
+  });
+
+  it('records a member whose stored phone format differs from the typed one', async () => {
+    const context = await createTestDataContext();
+    // Stored bare; the operator types it with a country code.
+    await seedMember(context, { phone_number: '5511223344' });
+    renderProvider(context, <DialogHarness />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir check-in' }));
+    const input = await screen.findByLabelText('Miembro');
+    fireEvent.change(input, { target: { value: '+52 55 1122 3344' } });
+    await screen.findByRole('button', { name: /José Ramírez/ });
     fireEvent.submit(input.closest('form')!);
 
     expect(await screen.findByText('Acceso registrado')).toBeInTheDocument();
     await expect(listCheckIns(context)).resolves.toHaveLength(1);
-    await waitFor(() => expect(input).toHaveFocus());
+  });
+
+  it('requires selecting a result when members share the same phone', async () => {
+    const context = await createTestDataContext();
+    await seedMember(context, { phone_number: '+52 55 1122 3344' });
+    await seedMember(context, {
+      id: 'member-2',
+      name: 'María Ramírez',
+      phone_number: '+52 55 1122 3344',
+      subscriptionId: 'subscription-2',
+    });
+    renderProvider(context, <DialogHarness />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir check-in' }));
+    const input = await screen.findByLabelText('Miembro');
+    fireEvent.change(input, { target: { value: '+52 55 1122 3344' } });
+    expect(await screen.findAllByRole('button', { name: /Ramírez/ })).toHaveLength(2);
+    fireEvent.submit(input.closest('form')!);
+
+    expect(screen.queryByText('Acceso registrado')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /María Ramírez/ }));
+    expect(await screen.findByText('Acceso registrado')).toBeInTheDocument();
+    await expect(listCheckIns(context)).resolves.toHaveLength(1);
   });
 
   it('fuzzy-finds members by name and phone and records the selected result', async () => {
@@ -148,7 +196,8 @@ describe('CheckInDialogProvider', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Abrir check-in' }));
     const input = await screen.findByLabelText('Miembro');
-    fireEvent.change(input, { target: { value: subscriber.check_in_code } });
+    fireEvent.change(input, { target: { value: subscriber.phone_number } });
+    await screen.findByRole('button', { name: /José Ramírez/ });
     fireEvent.submit(input.closest('form')!);
 
     expect(await screen.findByText('Entrada bloqueada')).toBeInTheDocument();

@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
 import { z } from 'zod';
 
 import { BillingPeriodSelect } from '@/components/subscriptions/billing-period-select';
@@ -57,7 +56,6 @@ export type SubscriptionFormValues = {
 };
 
 type SubscriptionFormProps = {
-  cancelTo: string;
   defaultValues?: Partial<SubscriptionFormValues>;
   footer?: ReactNode;
   onSubmit: (values: SubscriptionFormValues) => Promise<void>;
@@ -68,7 +66,6 @@ type SubscriptionFormProps = {
 };
 
 export function SubscriptionForm({
-  cancelTo,
   defaultValues,
   footer,
   onSubmit,
@@ -192,10 +189,9 @@ export function SubscriptionForm({
           <FieldError>{errors.paid_until_date?.message}</FieldError>
         </Field>
         <FieldError>{submitError}</FieldError>
+        {/* No "Cancelar": the form only renders inside a dialog, which supplies
+            its own close affordance and an archive confirmation of its own. */}
         <Field orientation="horizontal">
-          <Button asChild variant="destructive">
-            <Link to={cancelTo}>Cancelar</Link>
-          </Button>
           <Button disabled={isSubmitting} type="submit">
             {submitLabel}
           </Button>

@@ -23,20 +23,16 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-  useFindSubscriberByCheckInCode,
-  useGetSubscriberSummary,
-  useRecordCheckIn,
-} from '@/lib/data/use-check-in-commands';
+import { useGetSubscriberSummary, useRecordCheckIn } from '@/lib/data/use-check-in-commands';
 import { ExpiredSubscriberCheckInError } from '@/lib/data/check-ins.commands';
 import { useSubscriberSummaries } from '@/lib/data/use-subscriber-summaries';
 import { findSubscriberMatches } from '@/lib/domain/fuzzy-search';
+import { normalizePhoneDigits } from '@/lib/domain/phone-number';
 
 const resultClearMs = 8_000;
 
 export function CheckInDialogProvider({ children }: { children: ReactNode }) {
   const recordCheckIn = useRecordCheckIn();
-  const findSubscriberByCheckInCode = useFindSubscriberByCheckInCode();
   const getSubscriberSummary = useGetSubscriberSummary();
   const { subscriptionsBySubscriber, summaries } = useSubscriberSummaries();
   const summariesById = useMemo(
@@ -178,30 +174,17 @@ export function CheckInDialogProvider({ children }: { children: ReactNode }) {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     const trimmed = query.trim();
-    const digits = trimmed.replace(/\D/g, '');
-    const exactPin =
-      digits.length === 6 ? summaries.find((summary) => summary.checkInCode === digits) : undefined;
+    // Normalized on both sides so the stored format does not have to match what
+    // the operator types.
+    const digits = normalizePhoneDigits(trimmed);
+    const exactPhoneMatches = digits
+      ? summaries.filter(
+          (summary) => summary.phoneNumber && normalizePhoneDigits(summary.phoneNumber) === digits,
+        )
+      : [];
 
-    if (!exactPin && digits.length === 6) {
-      try {
-        const subscriber = await findSubscriberByCheckInCode(digits);
-        if (subscriber) {
-          await recordSubscriber(subscriber.id);
-          return;
-        }
-      } catch (error) {
-        console.error('Failed to find the subscriber by PIN.', error);
-        setOutcome({
-          kind: 'error',
-          message: 'No se pudo consultar el PIN. Revisa la conexión local e intenta de nuevo.',
-        });
-        focusInput();
-        return;
-      }
-    }
-
-    if (exactPin) {
-      void recordSubscriber(exactPin.id);
+    if (exactPhoneMatches.length === 1) {
+      await recordSubscriber(exactPhoneMatches[0].id);
       return;
     }
 
@@ -230,7 +213,7 @@ export function CheckInDialogProvider({ children }: { children: ReactNode }) {
           <DialogHeader>
             <DialogTitle>Registrar entrada</DialogTitle>
             <DialogDescription>
-              Busca por nombre, celular o PIN. Un PIN exacto se registra con Enter.
+              Busca por nombre o celular. Un celular exacto se registra con Enter.
             </DialogDescription>
           </DialogHeader>
 
@@ -246,7 +229,7 @@ export function CheckInDialogProvider({ children }: { children: ReactNode }) {
                     setQuery(event.target.value);
                     setOutcome(null);
                   }}
-                  placeholder="Nombre, celular o PIN"
+                  placeholder="Nombre o celular"
                   ref={inputRef}
                   value={query}
                 />
@@ -272,8 +255,7 @@ export function CheckInDialogProvider({ children }: { children: ReactNode }) {
                         <span className="grid min-w-0 flex-1 gap-0.5">
                           <span className="truncate font-medium">{subscriber.name}</span>
                           <span className="text-xs text-muted-foreground">
-                            {subscriber.phoneNumber ?? 'Sin celular'} · PIN{' '}
-                            <span className="tabular-nums">{subscriber.checkInCode ?? '—'}</span>
+                            {subscriber.phoneNumber ?? 'Sin celular'}
                           </span>
                         </span>
                         <StatusBadge status={subscriber.status} />
